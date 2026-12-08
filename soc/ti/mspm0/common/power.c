@@ -78,7 +78,16 @@ void pm_state_set(enum pm_state state, uint8_t substate_id)
 
 
 
+	/*
+	 * CPU_ERR_03: a pending prefetch when entering a low power mode can
+	 * fetch bad data. Disable the prefetcher and do a dummy read of
+	 * SHUTDNSTORE0 before the WFI, then re-enable the prefetcher after
+	 * wake-up.
+	 */
+	uint32_t ctl = mspm0_prefetch_suspend();
+
 	__WFI();
+	mspm0_prefetch_resume(ctl);
 }
 
 void pm_state_exit_post_ops(enum pm_state state, uint8_t substate_id)
