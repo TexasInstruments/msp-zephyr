@@ -6,6 +6,7 @@
 
 #include <zephyr/device.h>
 #include <zephyr/drivers/hwinfo.h>
+#include <zephyr/irq.h>
 #include <ti/driverlib/driverlib.h>
 #include <string.h>
 
@@ -23,12 +24,22 @@ ssize_t z_impl_hwinfo_get_device_id(uint8_t *buffer, size_t length)
 
 	struct mspm0_device_id info = {0};
 
+	/*
+	 * Each DL_FactoryRegion_*() call saves CPUSS->CTL, disables the cache and
+	 * prefetch for the flash read, then restores the saved value. Keep calls
+	 * from interleaving, otherwise a second caller could save the already
+	 * disabled state and leave the cache/prefetch off after the restore.
+	 */
+	unsigned int key = irq_lock();
+
 	info.manufacturer = DL_FactoryRegion_getManufacturerCode();
 	info.partnum = DL_FactoryRegion_getPartNumber();
 	info.version = DL_FactoryRegion_getVersion();
 	info.traceid = DL_FactoryRegion_getTraceID();
 	info.user_partnum = DL_FactoryRegion_getUserIDPart();
 	info.user_var = DL_FactoryRegion_getUserIDVariant();
+
+	irq_unlock(key);
 
 	if (length > sizeof(info)) {
 		length = sizeof(info);
